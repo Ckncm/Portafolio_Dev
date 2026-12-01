@@ -44,6 +44,20 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Restaurar la subruta original si venimos de public/404.html en GitHub Pages
+      ;(function () {
+        try {
+          var redirect = sessionStorage.getItem('ckncm_spa_redirect')
+          if (redirect) {
+            sessionStorage.removeItem('ckncm_spa_redirect')
+            window.history.replaceState(null, '', redirect)
+          }
+        } catch (e) {
+          // Ignorar si sessionStorage no está disponible
+        }
+      })()
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

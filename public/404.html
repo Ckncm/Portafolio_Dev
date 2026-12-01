@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Redirigiendo...</title>
+    <script>
+      // Redirección SPA para GitHub Pages: guarda la subruta solicitada
+      // y devuelve el control a index.html para que React muestre la vista o el 404.
+      ;(function () {
+        var l = window.location
+        var segments = l.pathname.split('/').filter(Boolean)
+        var baseSegment = segments.length > 0 ? '/' + segments[0] : ''
+        var fullPath = l.pathname + l.search + l.hash
+
+        try {
+          sessionStorage.setItem('ckncm_spa_redirect', fullPath)
+        } catch (e) {
+          // Ignorar si sessionStorage no está disponible
+        }
+
+        l.replace(l.origin + baseSegment + '/')
+      })()
+    </script>
+  </head>
+  <body style="background: #050505; color: #f4f4f5; font-family: monospace;">
+    <noscript>
+      <p>Ruta no encontrada. <a href="/Portafolio_Dev/" style="color: #3b70b0;">Volver al inicio</a></p>
+    </noscript>
+  </body>
+</html>

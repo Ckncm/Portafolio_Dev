@@ -10,15 +10,31 @@ import SiteHeader from './components/SiteHeader.jsx'
 import DotField from './components/DotField.jsx'
 import SocialLinks from './sections/SocialLinks.jsx'
 import Formacion from './sections/Formacion.jsx'
+import NotFound from './sections/NotFound.jsx'
 import { playCancel } from './utils/soundEffects.js'
+import {
+  getRelativePath,
+  parseRoute,
+  screenToPath,
+  updateBrowserUrl,
+} from './utils/router.js'
 
 function App() {
-  const [showPreloader, setShowPreloader] = useState(true)
+  const [route, setRoute] = useState(() => parseRoute(getRelativePath()))
+  const isInitialNotFound = route.screen === 'not-found'
+
+  const [showPreloader, setShowPreloader] = useState(!isInitialNotFound)
   const [showTerminal, setShowTerminal] = useState(false)
   const [showCurtain, setShowCurtain] = useState(false)
-  const [siteVisible, setSiteVisible] = useState(false)
-  const [activeScreen, setActiveScreen] = useState('home')
-  const [pendingScreen, setPendingScreen] = useState(null)
+  const [siteVisible, setSiteVisible] = useState(isInitialNotFound)
+  const [pendingTransition, setPendingTransition] = useState(null)
+
+  const activeScreen = route.screen
+
+  // Sincronizar el título de la pestaña con la ruta activa
+  useEffect(() => {
+    document.title = route.title
+  }, [route.title])
 
   // Asegurar que siempre inicie en la parte superior sin restaurar posiciones anteriores
   useEffect(() => {
@@ -41,27 +57,74 @@ function App() {
   const handleCurtainDone = useCallback(() => setShowCurtain(false), [])
 
   const navigateTo = useCallback(
-    (target) => {
-      if (!target || target === activeScreen || pendingScreen) return
-      setPendingScreen(target)
+    (target, { projectId = null, skipHistory = false } = {}) => {
+      if (!target || pendingTransition) return
+
+      const targetPath = target.startsWith('/')
+        ? target
+        : screenToPath(target, projectId)
+      const nextRoute = parseRoute(targetPath)
+
+      if (nextRoute.screen === route.screen && nextRoute.path === route.path) {
+        return
+      }
+
+      // Cambio de pestaña dentro de /proyectos/:id sin transición de pantalla completa
+      if (nextRoute.screen === 'projects' && route.screen === 'projects') {
+        setRoute(nextRoute)
+        if (!skipHistory) {
+          updateBrowserUrl(nextRoute.path)
+        }
+        return
+      }
+
+      setPendingTransition({ route: nextRoute, skipHistory })
     },
-    [activeScreen, pendingScreen]
+    [route.screen, route.path, pendingTransition]
+  )
+
+  const handleSelectProject = useCallback(
+    (projectId) => {
+      navigateTo('projects', { projectId })
+    },
+    [navigateTo]
   )
 
   const handleTransitionCovered = useCallback(() => {
-    if (pendingScreen) {
-      setActiveScreen(pendingScreen)
+    if (pendingTransition) {
+      const { route: nextRoute, skipHistory } = pendingTransition
+      setRoute(nextRoute)
+      if (!skipHistory) {
+        updateBrowserUrl(nextRoute.path)
+      }
       window.scrollTo(0, 0)
     }
-  }, [pendingScreen])
+  }, [pendingTransition])
 
   const handleTransitionDone = useCallback(() => {
-    setPendingScreen(null)
+    setPendingTransition(null)
+  }, [])
+
+  // Sincronizar con botones Atrás / Adelante del navegador
+  useEffect(() => {
+    const handlePopState = () => {
+      const nextRoute = parseRoute(getRelativePath())
+      setRoute(nextRoute)
+      setPendingTransition(null)
+      setShowPreloader(false)
+      setShowTerminal(false)
+      setShowCurtain(false)
+      setSiteVisible(true)
+      window.scrollTo(0, 0)
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
   // Atajo ESC para regresar al menú principal cuando no hay modales abiertos
   useEffect(() => {
-    if (!siteVisible || activeScreen === 'home' || pendingScreen) {
+    if (!siteVisible || activeScreen === 'home' || pendingTransition) {
       return undefined
     }
 
@@ -74,7 +137,7 @@ function App() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [siteVisible, activeScreen, pendingScreen, navigateTo])
+  }, [siteVisible, activeScreen, pendingTransition, navigateTo])
 
   return (
     <div className="min-h-screen bg-[#050505] text-zinc-100">
@@ -85,18 +148,30 @@ function App() {
       >
         {siteVisible && <DotField />}
 
-        {/* Pantalla activa según selección del menú */}
+        {/* Pantalla activa según la subruta actual */}
         {siteVisible && (
           <div className="relative z-10">
             {activeScreen === 'home' && (
               <ParticleDemo
                 onSelectScreen={navigateTo}
-                isTransitioning={Boolean(pendingScreen)}
+                isTransitioning={Boolean(pendingTransition)}
               />
             )}
-            {activeScreen === 'projects' && <Projects />}
+            {activeScreen === 'projects' && (
+              <Projects
+                activeProjectId={route.projectId}
+                onSelectProject={handleSelectProject}
+              />
+            )}
             {activeScreen === 'formacion' && <Formacion />}
             {activeScreen === 'contact' && <SocialLinks />}
+            {activeScreen === 'not-found' && (
+              <NotFound
+                attemptedPath={route.path}
+                onNavigate={navigateTo}
+                disabled={Boolean(pendingTransition)}
+              />
+            )}
           </div>
         )}
 
@@ -106,13 +181,18 @@ function App() {
             <ParallelogramButton
               variant="back"
               label="Menú"
-              disabled={Boolean(pendingScreen)}
+              disabled={Boolean(pendingTransition)}
               onClick={() => navigateTo('home')}
             />
           </div>
         )}
 
-        {siteVisible && <SiteHeader />}
+        {siteVisible && (
+          <SiteHeader
+            isHome={activeScreen === 'home'}
+            onGoHome={() => navigateTo('home')}
+          />
+        )}
       </main>
 
       {showPreloader && <Preloader onDone={handlePreloaderDone} />}
@@ -128,7 +208,7 @@ function App() {
           onDone={handleCurtainDone}
         />
       )}
-      {pendingScreen && (
+      {pendingTransition && (
         <ScreenTransition
           onCovered={handleTransitionCovered}
           onDone={handleTransitionDone}

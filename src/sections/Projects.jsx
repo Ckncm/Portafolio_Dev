@@ -3,15 +3,20 @@ import ProjectTabs from '../components/ProjectTabs.jsx'
 import ProjectDetail from '../components/ProjectDetail.jsx'
 import { projects } from '../data/projects.js'
 
-function Projects() {
+function Projects({ activeProjectId = null, onSelectProject }) {
   const availableProjects = projects.filter((project) => !project.draft)
-  const [activeId, setActiveId] = useState(
-    availableProjects[0]?.id || projects[0]?.id
-  )
+  const fallbackId = availableProjects[0]?.id || projects[0]?.id
+  const [localActiveId, setLocalActiveId] = useState(activeProjectId || fallbackId)
 
+  const currentId = activeProjectId || localActiveId
   const activeProject =
-    availableProjects.find((project) => project.id === activeId) ??
+    availableProjects.find((project) => project.id === currentId) ??
     availableProjects[0]
+
+  const handleSelect = (id) => {
+    setLocalActiveId(id)
+    onSelectProject?.(id)
+  }
 
   return (
     <section className="relative min-h-screen w-full overflow-hidden bg-[#050505]/75">
@@ -40,8 +45,8 @@ function Projects() {
 
         <ProjectTabs
           projects={availableProjects}
-          activeId={activeId}
-          onSelect={setActiveId}
+          activeId={activeProject?.id}
+          onSelect={handleSelect}
         />
 
         <ProjectDetail project={activeProject} />

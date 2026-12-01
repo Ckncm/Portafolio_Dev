@@ -1,9 +1,29 @@
-function SiteHeader() {
+import { playCancel } from '../utils/soundEffects.js'
+
+function SiteHeader({ onGoHome, isHome = true }) {
+  const handleClick = () => {
+    if (isHome || !onGoHome) return
+    playCancel()
+    onGoHome()
+  }
+
   return (
     <header className="pointer-events-none fixed top-4 sm:top-6 left-0 z-40 select-none">
       {/* Tarjeta estilo Manga / Persona 5: plano en el borde, diagonal hacia el centro */}
       <div
-        className="pointer-events-auto relative flex items-center transition-transform duration-300 hover:translate-x-1"
+        role={!isHome && onGoHome ? 'button' : undefined}
+        tabIndex={!isHome && onGoHome ? 0 : undefined}
+        aria-label={!isHome && onGoHome ? 'Ir al inicio' : undefined}
+        onClick={handleClick}
+        onKeyDown={(e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && !isHome && onGoHome) {
+            e.preventDefault()
+            handleClick()
+          }
+        }}
+        className={`pointer-events-auto relative flex items-center transition-transform duration-300 hover:translate-x-1 ${
+          !isHome && onGoHome ? 'cursor-pointer' : ''
+        }`}
         style={{
           filter: 'drop-shadow(4px 4px 0px rgba(0, 0, 0, 0.95))',
         }}
